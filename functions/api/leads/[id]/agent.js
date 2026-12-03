@@ -3,7 +3,7 @@ import {
   isLeadManagerAuthorized,
   jsonResponse
 } from "../../../_shared/leads.js";
-import { pricingGuidanceFor } from "../../../../public/proposal-calculator.js";
+import { pricingGuidanceFor } from "../../../../proposal-calculator.js";
 import {
   APPROVED_MENU_ITEMS as APPROVED_MENU,
   COOKING_CLASS_MAX_GUESTS
