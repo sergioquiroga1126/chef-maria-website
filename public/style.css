@@ -235,3 +235,17 @@ summary:focus-visible {
 .service-card:nth-child(2) img {
   object-position: center top !important;
 }
+
+/* ===== ONLINE PASTA CLASS ===== */
+.online-class{display:grid;grid-template-columns:1.1fr .9fr;gap:clamp(40px,6vw,96px);align-items:center;padding:88px clamp(24px,7vw,112px);background:var(--cream)}
+.online-class h2{margin:0;font-family:"Cormorant Garamond",serif;font-size:clamp(2.6rem,4.2vw,4.2rem);font-weight:600;line-height:1;letter-spacing:-.03em}
+.online-class-copy>p:not(.section-kicker){max-width:580px;margin:22px 0 28px;color:#575049}
+.online-class-copy .online-class-note{margin:16px 0 0;font-size:.82rem}
+.online-class-details{margin:0;padding:12px 38px;background:var(--wine-dark);color:#fff}
+.online-class-details div{padding:24px 0;border-bottom:1px solid rgba(255,255,255,.18)}
+.online-class-details div:last-child{border-bottom:0}
+.online-class-details dt{color:#dfbf8b;font-size:.72rem;font-weight:600}
+.online-class-details dd{margin:4px 0 0;font-family:"Cormorant Garamond",serif;font-size:2rem;font-weight:600;line-height:1.1}
+.online-class-details dd span{display:block;margin-top:6px;color:rgba(255,255,255,.8);font-family:Montserrat,Arial,sans-serif;font-size:.86rem;font-weight:400;line-height:1.5}
+@media(max-width:860px){.online-class{grid-template-columns:1fr}}
+@media(max-width:620px){.online-class{padding:64px 22px}.online-class-details{padding:8px 24px}.online-class-details dd{font-size:1.75rem}}

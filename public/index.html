@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Chef Maria | Italian Private Chef & Catering in South Florida</title>
   <meta name="description" content="Authentic Italian private chef dinners, catering, handmade pasta and cooking classes by Chef Maria throughout South Florida." />
-  <link rel="stylesheet" href="style.css?v=30" />
+  <link rel="stylesheet" href="style.css?v=31" />
   <link rel="canonical" href="https://mariaprivatechef.com/" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Chef Maria" />
@@ -45,6 +45,7 @@
       <a href="#cuisine">Chef Maria</a>
       <a href="#menu">Menus</a>
       <a href="#classes">Classes</a>
+      <a href="#online-class" data-online-class>Online Class</a>
     </nav>
     <a class="header-cta" href="#contact">Plan an Event</a>
   </header>
@@ -74,6 +75,21 @@
       <div class="trust-item"><strong>Private Dining</strong><span>Intimate in-home experiences</span></div>
       <div class="trust-item"><strong>Italian Catering</strong><span>Celebrations & special events</span></div>
       <div class="trust-item"><strong>Hands-On Classes</strong><span>Pasta, gnocchi & Italian technique</span></div>
+    </section>
+
+    <section id="online-class" class="online-class" data-online-class>
+      <div class="online-class-copy">
+        <p class="section-kicker">New · Live on Zoom</p>
+        <h2>Make fresh pasta with Chef Maria, from your own kitchen.</h2>
+        <p>Cook along live as Chef Maria makes pasta dough from scratch and helps you with each step. You'll get the shopping list and your Zoom link by email before class.</p>
+        <a class="button-primary" href="#contact" id="online-class-signup">Save My Spot</a>
+        <p class="online-class-note">Chef Maria will email you how to pay. Your spot is confirmed once you've paid.</p>
+      </div>
+      <dl class="online-class-details">
+        <div><dt>When</dt><dd>Saturday, January 23<span>5:00 to 6:30 PM Eastern</span></dd></div>
+        <div><dt>Price</dt><dd>$45 per screen<span>Share it with your partner or family</span></dd></div>
+        <div><dt>Spots</dt><dd>Only 12<span>Join from anywhere with a laptop or tablet</span></dd></div>
+      </dl>
     </section>
 
     <section id="services" class="services-section">
@@ -235,6 +251,20 @@
   <a href="chat.html" class="chef-ai-button">Ask Chef Maria AI</a>
 
   <script>
+    // Online pasta class: hide it once the class is over (Jan 23, 2027, 6:30 PM Eastern).
+    if (Date.now() > Date.parse("2027-01-23T18:30:00-05:00")) {
+      document.querySelectorAll("[data-online-class]").forEach((element) => element.remove());
+    }
+    // "Save My Spot" fills in the form so the customer only adds their own details.
+    document.getElementById("online-class-signup")?.addEventListener("click", () => {
+      document.getElementById("service").value = "Cooking Class";
+      document.getElementById("date").value = "2027-01-23";
+      document.getElementById("location").value = "Online";
+      document.getElementById("guests").placeholder = "People sharing your screen";
+      const message = document.getElementById("message");
+      if (!message.value) message.value = "Online pasta class, January 23, 5:00 PM Eastern (Zoom)";
+    });
+
     const inquiryForm = document.getElementById("inquiry-form");
     const formStatus = document.getElementById("form-status");
     inquiryForm.addEventListener("submit", async (event) => {
