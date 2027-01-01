@@ -94,8 +94,14 @@ function voicesFor(lang) {
 }
 const bestVoice = (lang) => { const all = voicesFor(lang); return all.find((v) => v.voiceURI === picked) || all[0]; };
 
+function languageOf(words) {
+  const count = (pattern) => (words.match(pattern) || []).length;
+  const es = count(/[¿¡ñ]|\b(el|los|las|para|está|una|usted|puede|qué|gracias|su)\b/gi), it = count(/\b(il|gli|per|è|una|può|che|grazie|sono|della)\b/gi), en = count(/\b(the|is|you|for|to|and|can|your|her)\b/gi);
+  return es > en && es >= it ? "es" : it > en ? "it" : "en";
+}
+
 // Reads replies aloud with the phone or computer's own voice. Free, and off until asked for.
-const speaker = {
+const phoneVoice = {
   ready: async () => "speechSynthesis" in window,
   // iPhones only allow sound that starts from a tap, so this runs on the tap itself.
   unlock() {
@@ -120,9 +126,7 @@ const speaker = {
     if (!talking) return;
     let started = false;
     this.lines = [];
-    const count = (pattern) => (words.match(pattern) || []).length;
-    const es = count(/[¿¡ñ]|\b(el|los|las|para|está|una|usted|puede|qué|gracias|su)\b/gi), it = count(/\b(il|gli|per|è|una|può|che|grazie|sono|della)\b/gi), en = count(/\b(the|is|you|for|to|and|can|your|her)\b/gi);
-    const lang = es > en && es >= it ? "es" : it > en ? "it" : "en";
+    const lang = languageOf(words);
     const voice = bestVoice(lang);
     // Short pieces, because some phones stop in the middle of a long one.
     for (const part of words.split(/(?<=[.!?])\s+/)) {
@@ -140,6 +144,42 @@ const speaker = {
   },
   stop() { clearTimeout(this.check); try { speechSynthesis.cancel(); } catch {} }
 };
+// A natural voice made on the server, the same on every phone. Falls back to the phone's voice.
+const SILENCE = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+const player = new Audio();
+let cloudVoices = [], turn = 0, unlocked = false;
+const speaker = {
+  async ready() {
+    fetch("/api/voice-test").then((x) => x.json()).then((x) => { if (x.ready) { cloudVoices = x.voices; canTalk = true; if (talking) listVoices(); } }).catch(() => {});
+    return phoneVoice.ready();
+  },
+  // iPhones only play sound that began with a tap, so the tap starts a silent clip.
+  unlock() {
+    if (!cloudVoices.length) return phoneVoice.unlock();
+    if (unlocked) return;
+    player.src = SILENCE;
+    player.play().then(() => { unlocked = true; }).catch(() => {});
+  },
+  async say(words) {
+    const mine = ++turn, lang = languageOf(words);
+    player.pause();
+    if (!cloudVoices.length || lang === "it" || words.length > 600) return phoneVoice.say(words);
+    try {
+      const response = await fetch("/api/voice-test", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: words, lang, speaker: picked }) });
+      if (!response.ok) throw new Error(response.status);
+      const sound = await response.blob();
+      if (mine !== turn || !talking) return;
+      if (player.src.startsWith("blob:")) URL.revokeObjectURL(player.src);
+      player.src = URL.createObjectURL(sound);
+      await player.play();
+      hint("");
+    } catch (error) {
+      if (mine === turn && talking && error.name !== "AbortError") phoneVoice.say(words);
+    }
+  },
+  stop() { turn += 1; player.pause(); phoneVoice.stop(); }
+};
+
 // Turns speech into text with the browser's own service, where it has one.
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 const ears = {
@@ -165,6 +205,13 @@ const HUSH = /^(please |can you )*(stop (talking|speaking|reading|the voice)|be 
 
 const PLACES = { "en-us": "US", "en-gb": "UK", "en-au": "Australia", "en-ie": "Ireland", "en-za": "South Africa", "en-in": "India" };
 function listVoices() {
+  if (cloudVoices.length) {
+    $("who").replaceChildren(...cloudVoices.map((name) => { const option = el("option", "", name[0].toUpperCase() + name.slice(1)); option.value = name; return option; }));
+    if (!cloudVoices.includes(picked)) picked = cloudVoices[0];
+    $("who").value = picked;
+    $("pick").hidden = false;
+    return;
+  }
   const all = voicesFor("en").slice(0, 12);
   $("who").replaceChildren(...all.map((v) => {
     const option = el("option", "", v.name + (PLACES[v.lang.toLowerCase().replace("_", "-")] ? ", " + PLACES[v.lang.toLowerCase().replace("_", "-")] : ""));
@@ -371,6 +418,7 @@ $("voice").onclick = () => {
   hint("");
   setVoice(!talking);
   if (!talking) return;
+  if (cloudVoices.length) speaker.unlock();
   speaker.say([...turns].reverse().find((t) => t.role === "assistant")?.content || HELLO);
 };
 speaker.ready().then((yes) => {

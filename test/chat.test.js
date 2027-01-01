@@ -157,3 +157,19 @@ test("the test page never sends anything", async () => {
   }));
   assert.match((await reply.json()).answer, /nothing was sent/);
 });
+
+test("the natural voice only reads short text for this website", async () => {
+  const { onRequestPost: voice } = await import("../functions/api/voice-test.js");
+  let asked = null;
+  const AI = { run: async (model, input) => { asked = { model, ...input }; return new Blob(["mp3"]).stream(); } };
+  const say = (body, env = { AI }, origin = "https://mariaprivatechef.com") => voice({
+    request: new Request("https://mariaprivatechef.com/api/voice-test", { method: "POST", headers: { Origin: origin }, body: JSON.stringify(body) }), env });
+  const good = await say({ text: "Ciao!", lang: "en", speaker: "luna" });
+  assert.equal(good.headers.get("Content-Type"), "audio/mpeg"); assert.equal(asked.speaker, "luna");
+  await say({ text: "Hola", lang: "es", speaker: "luna" }); assert.equal(asked.speaker, "celeste");
+  assert.equal((await say({ text: "x".repeat(601), lang: "en" })).status, 400);
+  assert.equal((await say({ text: "Hi", lang: "constructor" })).status, 400);
+  assert.equal((await say({ text: "Hi", lang: "en" }, {})).status, 503);
+  assert.equal((await say({ text: "Hi", lang: "en" }, { AI }, "https://elsewhere.example")).status, 403);
+  assert.equal((await say({ text: "Hi", lang: "en" }, { AI: { run: async () => { throw new Error("limit"); } } })).status, 502);
+});
