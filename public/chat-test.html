@@ -40,6 +40,8 @@ footer a{color:#8b1e1e}
 .tools{display:flex;gap:10px;padding:12px 16px 0;border-top:1px solid #eee2d8}
 .tools button{flex:1;min-height:48px;display:flex;align-items:center;justify-content:center;gap:8px;border:2px solid #8b1e1e;border-radius:99px;background:#fff;color:#8b1e1e;font:inherit;font-size:16px;font-weight:700;cursor:pointer;padding:6px 10px}
 .tools [aria-pressed=true]{background:#8b1e1e;color:#fff}
+#pick{display:flex;align-items:center;gap:10px;padding:10px 16px 0;font-size:16px}
+#who{flex:1;min-width:0;min-height:44px;padding:8px 12px;border:1px solid #a98f7c;border-radius:10px;font:inherit;color:inherit;background:#fff}
 #hint{margin:0;padding:8px 16px 0;font-size:15px;text-align:center;color:#8b1e1e}
 @media(max-width:600px){#form{gap:8px;padding:12px}#go{padding:12px 16px}header h1,header p{flex-basis:100%}header p{order:1}}
 :focus-visible{outline:3px solid #c98a2b;outline-offset:2px}
@@ -58,6 +60,7 @@ footer a{color:#8b1e1e}
     <button id="mic" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Ask by voice</span></button>
     <button id="voice" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg><span>Hear replies</span></button>
   </div>
+  <label id="pick" hidden>Voice <select id="who"></select></label>
   <p id="hint" role="status" hidden></p>
   <form id="form">
     <textarea id="box" rows="1" maxlength="1500" aria-label="Your message" placeholder="Type your message"></textarea>
@@ -72,6 +75,24 @@ const HELLO = "Ciao! I'm Chef Maria's AI assistant. Ask me anything about her di
 const STARTS = ["Plan a private dinner", "Catering for a party", "In-person pasta class", "Online pasta class", "See the menu"];
 const LABELS = [["service", "Service"], ["date", "Date"], ["time", "Time"], ["guests", "Guests"], ["location", "Location"], ["occasion", "Occasion"], ["menu", "Food ideas"], ["dietary", "Allergies and diet"], ["name", "Name"], ["email", "Email"], ["phone", "Phone"], ["message", "Message"]];
 let turns = [], busy = false, talking = false, canTalk = false, canHear = false;
+
+// Warm, natural voices first. Phones also carry robotic and joke voices, which are left out.
+const NICE = {
+  en: ["Ava", "Samantha", "Allison", "Zoe", "Joelle", "Susan", "Jenny", "Aria", "Google US English", "Karen", "Moira", "Serena", "Kate", "Tessa"],
+  es: ["Paulina", "M\u00f3nica", "Monica", "Marisol", "Ang\u00e9lica", "Google espa\u00f1ol"],
+  it: ["Federica", "Alice", "Emma", "Elsa", "Google italiano"]
+};
+const HARSH = /^(albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|deranged|hysterical|pipe organ|princess|fred|junior|kathy|ralph|agnes|bruce|vicki|victoria|eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley)\b/i;
+const HOME = { en: "en-us", es: "es-mx", it: "it-it" };
+let picked = "";
+function voicesFor(lang) {
+  const score = (v) => {
+    const place = NICE[lang].findIndex((name) => v.name.startsWith(name) || v.name.includes(" " + name));
+    return (/premium|natural|neural/i.test(v.name) ? 60 : /enhanced/i.test(v.name) ? 40 : 0) + (place < 0 ? 0 : 50 - place) + (v.lang.toLowerCase().replace("_", "-") === HOME[lang] ? 10 : 0);
+  };
+  return speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith(lang) && !HARSH.test(v.name)).sort((a, b) => score(b) - score(a));
+}
+const bestVoice = (lang) => { const all = voicesFor(lang); return all.find((v) => v.voiceURI === picked) || all[0]; };
 
 // Reads replies aloud with the phone or computer's own voice. Free, and off until asked for.
 const speaker = {
@@ -102,12 +123,14 @@ const speaker = {
     const count = (pattern) => (words.match(pattern) || []).length;
     const es = count(/[¿¡ñ]|\b(el|los|las|para|está|una|usted|puede|qué|gracias|su)\b/gi), it = count(/\b(il|gli|per|è|una|può|che|grazie|sono|della)\b/gi), en = count(/\b(the|is|you|for|to|and|can|your|her)\b/gi);
     const lang = es > en && es >= it ? "es" : it > en ? "it" : "en";
-    const voices = speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith(lang));
+    const voice = bestVoice(lang);
     // Short pieces, because some phones stop in the middle of a long one.
     for (const part of words.split(/(?<=[.!?])\s+/)) {
       const line = new SpeechSynthesisUtterance(part);
       line.lang = { en: "en-US", es: "es-US", it: "it-IT" }[lang];
-      if (voices.length) line.voice = voices.find((v) => v.default) || voices[0];
+      if (voice) { line.voice = voice; line.lang = voice.lang; }
+      line.rate = 0.95;
+      line.pitch = 1.05;
       line.onstart = () => { started = true; hint(""); };
       this.lines.push(line);
       speechSynthesis.speak(line);
@@ -140,10 +163,22 @@ const noSound = () => hint("No sound is playing. Turn up the volume and switch o
 const TALK = /^(please |can (the|this) chat |hey |ciao |hola |can you |could you |will you |would you |do you |puedes |puede |puoi |può )*(talk( to me)?|speak( to me)?|speak (up|out loud|aloud)|talk (out loud|aloud)|read (it |that |this |your (replies|answers) )?(to me|out loud|aloud)|say (it|that) (out loud|aloud)|use (your |a )?voice|turn on (the |your )?voice|voice on|hablar?(me)?( en voz alta)?|lee(r|me)?( en voz alta)|parlar?e?(mi)?( ad alta voce)?|leggi(mi)? ad alta voce)( with (your |a )?voice| now| please|,? por favor|,? per favore)*[\s?.!]*$/i;
 const HUSH = /^(please |can you )*(stop (talking|speaking|reading|the voice)|be quiet|mute|silence|voice off|turn off (the |your )?voice|silencio|c[aá]llate|silenzio|basta)( please)?[\s?.!]*$/i;
 
+const PLACES = { "en-us": "US", "en-gb": "UK", "en-au": "Australia", "en-ie": "Ireland", "en-za": "South Africa", "en-in": "India" };
+function listVoices() {
+  const all = voicesFor("en").slice(0, 12);
+  $("who").replaceChildren(...all.map((v) => {
+    const option = el("option", "", v.name + (PLACES[v.lang.toLowerCase().replace("_", "-")] ? ", " + PLACES[v.lang.toLowerCase().replace("_", "-")] : ""));
+    option.value = v.voiceURI;
+    return option;
+  }));
+  if (all.length) $("who").value = bestVoice("en").voiceURI;
+}
 function setVoice(on) {
   talking = on;
   $("voice").lastElementChild.textContent = on ? "Stop reading" : "Hear replies";
   $("voice").setAttribute("aria-pressed", on);
+  if (on) listVoices();
+  $("pick").hidden = !on || $("who").options.length < 2;
   if (!on) speaker.stop();
   try { sessionStorage.setItem("maria-voice-test", on ? "1" : ""); } catch {}
 }
@@ -286,6 +321,13 @@ $("form").addEventListener("submit", (e) => {
   hint("");
   $("box").value = ""; grow(); ask(words);
 });
+$("who").onchange = () => {
+  picked = $("who").value;
+  try { localStorage.setItem("maria-voice-name", picked); } catch {}
+  speaker.say("Ciao! I'm Chef Maria's assistant. How can I help you plan a lovely dinner?");
+};
+try { picked = localStorage.getItem("maria-voice-name") || ""; } catch {}
+if ("speechSynthesis" in window) speechSynthesis.addEventListener?.("voiceschanged", () => { if (talking) { listVoices(); $("pick").hidden = $("who").options.length < 2; } });
 let listening = false;
 function setListening(on) {
   listening = on;
